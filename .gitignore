@@ -1,0 +1,58 @@
+# Besturingssysteem en editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Lokale configuratie, credentials en sleutels
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+
+# Python
+.venv/
+**/.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+build/
+dist/
+
+# Logs en tijdelijke bestanden
+*.log
+*.tmp
+*.bak
+instance/
+
+# Financiele bronbestanden zijn standaard altijd prive.
+*.csv
+
+# Persoonlijke DEGIRO-exports blijven uitsluitend lokaal.
+portfolio_dashboard/uploads/*
+!portfolio_dashboard/uploads/.gitkeep
+
+# Gegenereerde exports voor andere lokale tools.
+portfolio_dashboard/exports/*
+!portfolio_dashboard/exports/.gitkeep
+
+# Gegenereerde markt- en ETF-caches kunnen de gebruikte instrumenten verraden.
+portfolio_dashboard/data/*.json
+!portfolio_dashboard/data/.gitkeep

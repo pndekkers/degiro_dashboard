@@ -1,0 +1,373 @@
+{% extends "base.html" %}
+{% block title %}Opties{% endblock %}
+{% block content %}
+  <div class="options-tabs" aria-label="Optie secties">
+    <a href="{{ url_for('options') }}" aria-current="page">Overzicht</a>
+    <a href="{{ url_for('options_heatmap') }}">Heatmap</a>
+    <a href="{{ url_for('options_chains') }}">Option Chains</a>
+  </div>
+
+  {% if dashboard.available %}
+    {% if dashboard.tail_hedge_status.available %}
+      <section class="kpi-grid tail-hedge-kpis" aria-label="Tail hedge status">
+        {% for item in dashboard.tail_hedge_status.cards %}
+          <article class="kpi {{ item.class|default('') }}">
+            <span>{{ item.label }}</span>
+            <strong>{{ item.value }}</strong>
+            {% if item.gauge %}
+              <div
+                class="tail-hedge-gauge"
+                style="--marker: {{ item.gauge.position }}%; --green-start: {{ item.gauge.green_start }}; --green-end: {{ item.gauge.green_end }}"
+                aria-label="{{ item.label }} {{ item.value }}"
+              >
+                <i></i>
+                <b>{{ item.gauge.label }}</b>
+              </div>
+            {% endif %}
+            <small>
+              {% for chip in item.chips %}
+                <b>{{ chip }}</b>
+              {% endfor %}
+              {% if item.label == "12m budget" %}
+                <form class="hedge-budget-form" action="{{ url_for('options') }}" method="get">
+                  {% if dashboard.selected_period %}
+                    <input name="period" type="hidden" value="{{ dashboard.selected_period.key }}">
+                    <input name="start" type="hidden" value="{{ dashboard.selected_period.start }}">
+                    <input name="end" type="hidden" value="{{ dashboard.selected_period.end }}">
+                  {% endif %}
+                  <input name="xsp_puts" type="hidden" value="{{ dashboard.xsp_puts_toggle.current }}">
+                  <input name="renewal" type="hidden" value="{{ dashboard.hedge_renewal_toggle.current }}">
+                  <input name="income" type="hidden" value="{{ dashboard.income_toggle.current }}">
+                  <input name="strike" type="hidden" value="{{ dashboard.strike_target_toggle.current }}">
+                  <input name="hedge_weeks" type="hidden" value="{{ dashboard.hedge_renewal.weeks }}">
+                  <input name="strike_pct" type="hidden" value="{{ dashboard.strike_target.controls.value }}">
+                  <label>
+                    <input name="hedge_budget_pct" type="number" min="0.05" max="2" step="0.05" value="{{ dashboard.hedge_budget.controls.value }}" aria-label="Maandbudget tail hedge" oninput="clearTimeout(this.form._budgetTimer); this.form._budgetTimer = setTimeout(() => this.form.requestSubmit(), 450)" onchange="this.form.requestSubmit()">
+                    <em>% p/m</em>
+                  </label>
+                </form>
+              {% endif %}
+            </small>
+          </article>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    {% if dashboard.portfolio_chart.available or dashboard.selected_period %}
+      <section class="card option-result-card">
+        <div class="timeline-toolbar">
+          {% if dashboard.selected_period %}
+            <div class="timeline-toolbar-group period-toolbar">
+              <span>Periode</span>
+              <div class="period-controls">
+                <div class="period-shortcuts" aria-label="Snelle periodekeuze">
+                  {% for period in dashboard.result_periods %}
+                    <a
+                      href="{{ url_for('options', period=period.key, xsp_puts=dashboard.xsp_puts_toggle.current, renewal=dashboard.hedge_renewal_toggle.current, income=dashboard.income_toggle.current, strike=dashboard.strike_target_toggle.current, hedge_weeks=dashboard.hedge_renewal.weeks, strike_pct=dashboard.strike_target.controls.value, hedge_budget_pct=dashboard.hedge_budget.controls.value) }}"
+                      {% if dashboard.selected_period.key == period.key %}aria-current="true"{% endif %}
+                    >{{ period.label }}</a>
+                  {% endfor %}
+                </div>
+                <form class="period-custom-form" action="{{ url_for('options') }}" method="get">
+                  <input name="period" type="hidden" value="custom">
+                  <input name="xsp_puts" type="hidden" value="{{ dashboard.xsp_puts_toggle.current }}">
+                  <input name="renewal" type="hidden" value="{{ dashboard.hedge_renewal_toggle.current }}">
+                  <input name="income" type="hidden" value="{{ dashboard.income_toggle.current }}">
+                  <input name="strike" type="hidden" value="{{ dashboard.strike_target_toggle.current }}">
+                  <input name="hedge_weeks" type="hidden" value="{{ dashboard.hedge_renewal.weeks }}">
+                  <input name="strike_pct" type="hidden" value="{{ dashboard.strike_target.controls.value }}">
+                  <input name="hedge_budget_pct" type="hidden" value="{{ dashboard.hedge_budget.controls.value }}">
+                  <label>
+                    <span>Van</span>
+                    <input name="start" type="month" value="{{ dashboard.selected_period.start }}">
+                  </label>
+                  <label>
+                    <span>Tot</span>
+                    <input name="end" type="month" value="{{ dashboard.selected_period.end }}">
+                  </label>
+                  <button type="submit" class="secondary-button">Toon</button>
+                </form>
+              </div>
+            </div>
+          {% endif %}
+          <div class="timeline-toolbar-group layer-toolbar">
+            <span>Lagen</span>
+            <div class="timeline-actions layer-controls">
+              <div class="layer-control layer-control-wide">
+                <form class="timeline-toggle-form" action="{{ url_for('options') }}" method="get">
+                  {% if dashboard.selected_period %}
+                    <input name="period" type="hidden" value="{{ dashboard.selected_period.key }}">
+                    <input name="start" type="hidden" value="{{ dashboard.selected_period.start }}">
+                    <input name="end" type="hidden" value="{{ dashboard.selected_period.end }}">
+                  {% endif %}
+                  <input name="xsp_puts" type="hidden" value="{{ dashboard.xsp_puts_toggle.current }}">
+                  <input name="income" type="hidden" value="{{ dashboard.income_toggle.current }}">
+                  <input name="strike" type="hidden" value="{{ dashboard.strike_target_toggle.current }}">
+                  <input name="hedge_weeks" type="hidden" value="{{ dashboard.hedge_renewal.weeks }}">
+                  <input name="strike_pct" type="hidden" value="{{ dashboard.strike_target.controls.value }}">
+                  <input name="hedge_budget_pct" type="hidden" value="{{ dashboard.hedge_budget.controls.value }}">
+                  <input name="renewal" type="hidden" value="{{ dashboard.hedge_renewal_toggle.next }}">
+                  <button type="submit" class="timeline-toggle renewal-toggle" aria-pressed="{{ 'true' if dashboard.show_hedge_renewal else 'false' }}">
+                    <span>{{ dashboard.hedge_renewal_toggle.label }}</span>
+                    <i aria-hidden="true"></i>
+                  </button>
+                </form>
+                <div class="renewal-control" aria-label="Hedge vernieuwen voor expiratie">
+                  {% for control in dashboard.hedge_renewal.controls %}
+                    {% if dashboard.selected_period %}
+                      <a
+                        href="{{ url_for('options', period=dashboard.selected_period.key, start=dashboard.selected_period.start, end=dashboard.selected_period.end, xsp_puts=dashboard.xsp_puts_toggle.current, renewal=dashboard.hedge_renewal_toggle.current, income=dashboard.income_toggle.current, strike=dashboard.strike_target_toggle.current, hedge_weeks=control.weeks, strike_pct=dashboard.strike_target.controls.value, hedge_budget_pct=dashboard.hedge_budget.controls.value) }}"
+                        {% if control.active %}aria-current="true"{% endif %}
+                      >{{ control.label }}</a>
+                    {% else %}
+                      <a
+                        href="{{ url_for('options', xsp_puts=dashboard.xsp_puts_toggle.current, renewal=dashboard.hedge_renewal_toggle.current, income=dashboard.income_toggle.current, strike=dashboard.strike_target_toggle.current, hedge_weeks=control.weeks, strike_pct=dashboard.strike_target.controls.value, hedge_budget_pct=dashboard.hedge_budget.controls.value) }}"
+                        {% if control.active %}aria-current="true"{% endif %}
+                      >{{ control.label }}</a>
+                    {% endif %}
+                  {% endfor %}
+                </div>
+              </div>
+              <div class="layer-control">
+                <form class="timeline-toggle-form" action="{{ url_for('options') }}" method="get">
+                  {% if dashboard.selected_period %}
+                    <input name="period" type="hidden" value="{{ dashboard.selected_period.key }}">
+                    <input name="start" type="hidden" value="{{ dashboard.selected_period.start }}">
+                    <input name="end" type="hidden" value="{{ dashboard.selected_period.end }}">
+                  {% endif %}
+                  <input name="renewal" type="hidden" value="{{ dashboard.hedge_renewal_toggle.current }}">
+                  <input name="income" type="hidden" value="{{ dashboard.income_toggle.current }}">
+                  <input name="strike" type="hidden" value="{{ dashboard.strike_target_toggle.current }}">
+                  <input name="hedge_weeks" type="hidden" value="{{ dashboard.hedge_renewal.weeks }}">
+                  <input name="strike_pct" type="hidden" value="{{ dashboard.strike_target.controls.value }}">
+                  <input name="hedge_budget_pct" type="hidden" value="{{ dashboard.hedge_budget.controls.value }}">
+                  <input name="xsp_puts" type="hidden" value="{{ dashboard.xsp_puts_toggle.next }}">
+                  <button type="submit" class="timeline-toggle" aria-pressed="{{ 'true' if dashboard.show_xsp_puts else 'false' }}">
+                    <span>{{ dashboard.xsp_puts_toggle.label }}</span>
+                    <i aria-hidden="true"></i>
+                  </button>
+                </form>
+              </div>
+              <div class="layer-control strike-layer-control">
+                <form class="timeline-toggle-form" action="{{ url_for('options') }}" method="get">
+                  {% if dashboard.selected_period %}
+                    <input name="period" type="hidden" value="{{ dashboard.selected_period.key }}">
+                    <input name="start" type="hidden" value="{{ dashboard.selected_period.start }}">
+                    <input name="end" type="hidden" value="{{ dashboard.selected_period.end }}">
+                  {% endif %}
+                  <input name="xsp_puts" type="hidden" value="{{ dashboard.xsp_puts_toggle.current }}">
+                  <input name="renewal" type="hidden" value="{{ dashboard.hedge_renewal_toggle.current }}">
+                  <input name="income" type="hidden" value="{{ dashboard.income_toggle.current }}">
+                  <input name="hedge_weeks" type="hidden" value="{{ dashboard.hedge_renewal.weeks }}">
+                  <input name="strike_pct" type="hidden" value="{{ dashboard.strike_target.controls.value }}">
+                  <input name="hedge_budget_pct" type="hidden" value="{{ dashboard.hedge_budget.controls.value }}">
+                  <input name="strike" type="hidden" value="{{ dashboard.strike_target_toggle.next }}">
+                  <button type="submit" class="timeline-toggle strike-toggle" aria-pressed="{{ 'true' if dashboard.show_strike_target else 'false' }}">
+                    <span>{{ dashboard.strike_target_toggle.label }}</span>
+                    <i aria-hidden="true"></i>
+                  </button>
+                </form>
+                <form class="strike-percent-form" action="{{ url_for('options') }}" method="get">
+                  {% if dashboard.selected_period %}
+                    <input name="period" type="hidden" value="{{ dashboard.selected_period.key }}">
+                    <input name="start" type="hidden" value="{{ dashboard.selected_period.start }}">
+                    <input name="end" type="hidden" value="{{ dashboard.selected_period.end }}">
+                  {% endif %}
+                  <input name="xsp_puts" type="hidden" value="{{ dashboard.xsp_puts_toggle.current }}">
+                  <input name="renewal" type="hidden" value="{{ dashboard.hedge_renewal_toggle.current }}">
+                  <input name="income" type="hidden" value="{{ dashboard.income_toggle.current }}">
+                  <input name="strike" type="hidden" value="{{ dashboard.strike_target_toggle.current }}">
+                  <input name="hedge_weeks" type="hidden" value="{{ dashboard.hedge_renewal.weeks }}">
+                  <input name="hedge_budget_pct" type="hidden" value="{{ dashboard.hedge_budget.controls.value }}">
+                  <label>
+                    <input name="strike_pct" type="number" min="0" max="80" step="1" value="{{ dashboard.strike_target.controls.value }}" aria-label="Percentage onder huidige XSP-stand" oninput="clearTimeout(this.form._strikeTimer); this.form._strikeTimer = setTimeout(() => this.form.requestSubmit(), 450)" onchange="this.form.requestSubmit()">
+                    <span>%</span>
+                  </label>
+                </form>
+                <form class="market-refresh-form" action="{{ url_for('refresh_market_data') }}" method="post">
+                  {% if dashboard.selected_period %}
+                    <input name="period" type="hidden" value="{{ dashboard.selected_period.key }}">
+                    <input name="start" type="hidden" value="{{ dashboard.selected_period.start }}">
+                    <input name="end" type="hidden" value="{{ dashboard.selected_period.end }}">
+                  {% endif %}
+                  <input name="xsp_puts" type="hidden" value="{{ dashboard.xsp_puts_toggle.current }}">
+                  <input name="renewal" type="hidden" value="{{ dashboard.hedge_renewal_toggle.current }}">
+                  <input name="income" type="hidden" value="{{ dashboard.income_toggle.current }}">
+                  <input name="strike" type="hidden" value="{{ dashboard.strike_target_toggle.current }}">
+                  <input name="hedge_weeks" type="hidden" value="{{ dashboard.hedge_renewal.weeks }}">
+                  <input name="strike_pct" type="hidden" value="{{ dashboard.strike_target.controls.value }}">
+                  <input name="hedge_budget_pct" type="hidden" value="{{ dashboard.hedge_budget.controls.value }}">
+                  <button type="submit" class="market-refresh-button">Koers</button>
+                </form>
+                {% if dashboard.show_strike_target %}
+                  <strong class="strike-target-preview" title="{{ dashboard.strike_target.source_label if dashboard.strike_target.available else dashboard.strike_target.message }}">
+                    {{ dashboard.strike_target.strike_label if dashboard.strike_target.available else "Geen data" }}
+                  </strong>
+                {% endif %}
+              </div>
+              <div class="layer-control">
+                <form class="timeline-toggle-form" action="{{ url_for('options') }}" method="get">
+                  {% if dashboard.selected_period %}
+                    <input name="period" type="hidden" value="{{ dashboard.selected_period.key }}">
+                    <input name="start" type="hidden" value="{{ dashboard.selected_period.start }}">
+                    <input name="end" type="hidden" value="{{ dashboard.selected_period.end }}">
+                  {% endif %}
+                  <input name="xsp_puts" type="hidden" value="{{ dashboard.xsp_puts_toggle.current }}">
+                  <input name="renewal" type="hidden" value="{{ dashboard.hedge_renewal_toggle.current }}">
+                  <input name="hedge_weeks" type="hidden" value="{{ dashboard.hedge_renewal.weeks }}">
+                  <input name="strike" type="hidden" value="{{ dashboard.strike_target_toggle.current }}">
+                  <input name="strike_pct" type="hidden" value="{{ dashboard.strike_target.controls.value }}">
+                  <input name="hedge_budget_pct" type="hidden" value="{{ dashboard.hedge_budget.controls.value }}">
+                  <input name="income" type="hidden" value="{{ dashboard.income_toggle.next }}">
+                  <button type="submit" class="timeline-toggle income-toggle" aria-pressed="{{ 'true' if dashboard.show_income else 'false' }}">
+                    <span>{{ dashboard.income_toggle.label }}</span>
+                    <i aria-hidden="true"></i>
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% if dashboard.portfolio_chart.available %}
+          <div class="portfolio-chart" aria-label="Portefeuillewaarde van {{ dashboard.portfolio_chart.first_label }} tot {{ dashboard.portfolio_chart.last_label }}">
+            <div class="portfolio-chart-axis">
+              <strong>{{ dashboard.portfolio_chart.max_label }}</strong>
+              <em>{{ dashboard.portfolio_chart.mid_label }}</em>
+              <small>{{ dashboard.portfolio_chart.min_label }}</small>
+              <b style="top: calc(12px + (100% - 70px) * {{ dashboard.portfolio_chart.latest_reference.y / 100 }})">{{ dashboard.portfolio_chart.latest_axis_label }}</b>
+              <span>Portefeuille</span>
+            </div>
+            <div class="portfolio-chart-plot">
+              <i class="portfolio-grid-line top"></i>
+              <i class="portfolio-grid-line bottom"></i>
+              {% if dashboard.show_xsp_puts and dashboard.xsp_put_lanes %}
+                {% for tick in dashboard.xsp_put_lanes[0].axis_ticks %}
+                  <i
+                    class="xsp-grid-line"
+                    style="top: calc(12px + (100% - 70px) * {{ tick.y / 100 }})"
+                  ></i>
+                {% endfor %}
+              {% endif %}
+              <i
+                class="portfolio-latest-guide"
+                style="top: calc(12px + (100% - 70px) * {{ dashboard.portfolio_chart.latest_reference.y / 100 }}); --guide-end: {{ dashboard.portfolio_chart.latest_reference.x }}%"
+              ></i>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <polygon class="portfolio-area" points="{{ dashboard.portfolio_chart.area }}"></polygon>
+                <polyline class="portfolio-line" points="{{ dashboard.portfolio_chart.line }}"></polyline>
+              </svg>
+              <div class="portfolio-point-tooltips">
+                {% for point in dashboard.portfolio_chart.points %}
+                  <span
+                    class="chart-tooltip portfolio-point-tooltip"
+                    style="left: {{ point.x }}%; top: calc(12px + (100% - 70px) * {{ point.y / 100 }})"
+                    data-tooltip="{{ point.value_label }}"
+                    aria-label="Portefeuillewaarde {{ point.value_label }}"
+                    tabindex="0"
+                  ></span>
+                {% endfor %}
+              </div>
+              {% if dashboard.show_xsp_puts and dashboard.xsp_put_lanes %}
+                <div class="xsp-put-lanes" aria-label="Lopende XSP puts">
+                  {% for put in dashboard.xsp_put_lanes %}
+                    <div
+                      class="xsp-put-lane"
+                      style="left: {{ put.left }}%; width: {{ put.width }}%; top: {{ put.rank }}%"
+                      title="{{ put.label }} · {{ put.opened_label }} tot {{ put.expiry_label }} · {{ put.value_label }}"
+                    >
+                      <span>{{ put.label }}</span>
+                      <strong>{{ put.value_label }}</strong>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+              <div class="portfolio-chart-dates">
+                {% for tick in dashboard.portfolio_chart.month_ticks %}
+                  <span style="left: {{ tick.x }}%">{{ tick.label }}</span>
+                {% endfor %}
+                {% if dashboard.show_hedge_renewal and dashboard.hedge_renewal.available %}
+                  <div class="hedge-renewal-marker" style="left: {{ dashboard.hedge_renewal.x }}%" title="Nieuwe puts kopen rond {{ dashboard.hedge_renewal.date_label }} · laatste expiratie {{ dashboard.hedge_renewal.expiry_label }}">
+                    <i></i>
+                    <strong>{{ dashboard.hedge_renewal.short_date_label }}</strong>
+                  </div>
+                {% endif %}
+                {% if dashboard.show_strike_target and dashboard.hedge_renewal.available %}
+                  <div
+                    class="strike-target-marker {% if not dashboard.strike_target.available %}is-unavailable{% endif %}"
+                    style="left: {{ dashboard.hedge_renewal.x }}%"
+                    title="{{ dashboard.strike_target.percent_label ~ ' onder XSP ' ~ dashboard.strike_target.xsp_label ~ ' · ' ~ dashboard.strike_target.source_label if dashboard.strike_target.available else dashboard.strike_target.message }}"
+                  >
+                    {{ dashboard.strike_target.strike_label if dashboard.strike_target.available else "Geen data" }}
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+            {% if dashboard.show_xsp_puts and dashboard.xsp_put_lanes %}
+              <div class="xsp-put-axis" aria-label="Waarde XSP puts">
+                {% for tick in dashboard.xsp_put_lanes[0].axis_ticks %}
+                  <b class="{% if loop.first %}major{% endif %}" style="top: {{ tick.y }}%">{{ tick.label }}</b>
+                {% endfor %}
+                <span>XSP puts</span>
+              </div>
+            {% endif %}
+          </div>
+          {% if dashboard.show_income and dashboard.income_chart.available %}
+            <div class="income-volume-chart" aria-label="Opbrengsten per maand">
+              <div class="income-volume-axis">
+                <strong>{{ dashboard.income_chart.max_label }}</strong>
+                <small>{{ dashboard.income_chart.min_label }}</small>
+                <span>Opbrengsten</span>
+              </div>
+              <div class="income-volume-plot">
+                <i></i>
+                {% for bar in dashboard.income_chart.bars %}
+                  <div
+                    class="chart-tooltip income-volume-bar {{ bar.result_class }}"
+                    style="left: {{ bar.left }}%; width: {{ bar.width }}%; height: {{ bar.height }}%"
+                    data-tooltip="{{ bar.label }} · {{ bar.value_label }}"
+                    tabindex="0"
+                  ></div>
+                {% endfor %}
+              </div>
+              <div></div>
+            </div>
+          {% endif %}
+        {% endif %}
+      </section>
+    {% endif %}
+
+    <section class="kpi-grid option-kpis">
+      <article class="kpi primary"><span>Netto kasuitstroom</span><strong>{{ dashboard.net_cash_outflow }}</strong><small>Aankopen minus verkopen en kosten</small></article>
+      <article class="kpi"><span>Transactiekosten</span><strong>{{ dashboard.fees }}</strong><small>Inclusief AutoFX</small></article>
+      <article class="kpi"><span>Gerealiseerd resultaat</span><strong class="result {{ dashboard.realized_class }}">{{ dashboard.realized }}</strong><small>{{ dashboard.closed_count }} gesloten contracten</small></article>
+      <article class="kpi"><span>Open marktwaarde</span><strong>{{ dashboard.open_value }}</strong><small>Voorlopig resultaat: <b class="result {{ dashboard.open_result_class }}">{{ dashboard.open_result }}</b></small></article>
+    </section>
+
+    <details class="card contracts-card contracts-collapsible">
+      <summary>
+        <span><small class="eyebrow">Overzicht</small><strong>Optiecontracten</strong></span>
+        <em>Premies en bedragen afgerond op hele euro’s</em>
+      </summary>
+      <div class="contracts-content">
+        <div class="contracts-scroll">
+          <table class="contracts-table">
+            <thead><tr><th>Contract</th><th>Type</th><th>Strike</th><th>Expiratie</th><th>Geopend</th><th>Afloop</th><th>Status</th><th>Inleg</th><th>Kosten</th><th>Resultaat</th></tr></thead>
+            <tbody>
+              {% for item in dashboard.contracts %}
+                <tr>
+                  <td><strong>{{ item.underlying }}</strong><small>{{ item.product }}</small></td>
+                  <td>{{ item.kind }}</td><td>{{ item.strike }}</td><td>{{ item.expiry_label }}</td><td>{{ item.opened_label }}</td><td>{{ item.end_label }}</td>
+                  <td><span class="status {{ item.status|lower }}">{{ item.status }}</span></td>
+                  <td>{{ item.premium_label }}</td><td>{{ item.fees_label }}</td><td><strong class="result {{ item.result_class }}">{{ item.result_label }}</strong></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <footer class="source-note">Gerealiseerd resultaat is de netto cashflow van gesloten en verlopen contracten, inclusief historische verkoopopbrengsten en kosten. Open posities gebruiken de marktwaarde uit de nieuwste portfolio-export.</footer>
+      </div>
+    </details>
+  {% else %}
+    <section class="card empty-state"><h2>Nog geen optiegegevens</h2><p>Importeer een volledige transactie-export om de optiehistorie te analyseren.</p></section>
+  {% endif %}
+{% endblock %}

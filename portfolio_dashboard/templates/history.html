@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Historie{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <p class="eyebrow">Imports</p>
+    <h1>Historie</h1>
+  </div>
+
+  {% if uploads %}
+    <div class="history-layout">
+      <aside class="card file-list">
+        <h2>Bestanden</h2>
+        {% for item in uploads %}
+          <a href="{{ url_for('history', file=item.name) }}" {% if selected and selected.name == item.name %}aria-current="true"{% endif %}>
+            <span>{{ item.name }}</span><small>{{ item.size_kb }} kB</small>
+          </a>
+        {% endfor %}
+      </aside>
+
+      <section class="card table-card">
+        {% if preview %}
+          <div class="table-heading">
+            <div>
+              <span class="badge">{{ preview.kind.label }}</span>
+              <h2>{{ selected.name }}</h2>
+              <small>
+                {{ preview.total_rows }} rijen
+                {% if preview.first_date %} · {{ preview.first_date.strftime('%d-%m-%Y') }} t/m {{ preview.last_date.strftime('%d-%m-%Y') }}{% endif %}
+                · {{ preview.encoding }}
+              </small>
+            </div>
+          </div>
+          {% if preview.metrics %}
+            <div class="summary-grid">
+              {% for label, value in preview.metrics %}
+                <div><small>{{ label }}</small><strong>{{ value }}</strong></div>
+              {% endfor %}
+            </div>
+          {% endif %}
+          <div class="table-scroll">
+            <table>
+              <thead><tr>{% for header in preview.headers %}<th>{{ header or 'Kolom ' ~ loop.index }}</th>{% endfor %}</tr></thead>
+              <tbody>
+                {% for row in preview.rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% if preview.total_rows > preview.rows|length %}<p class="table-note">De eerste {{ preview.rows|length }} rijen worden getoond.</p>{% endif %}
+        {% else %}
+          <div class="empty-state"><h2>Kies een bestand</h2><p>Selecteer links een import om de inhoud te bekijken.</p></div>
+        {% endif %}
+      </section>
+    </div>
+  {% else %}
+    <section class="card empty-state">
+      <h2>Nog geen historie</h2>
+      <p>Importeer eerst een CSV vanaf het overzicht.</p>
+      <a class="button-link" href="{{ url_for('index') }}">Naar importeren</a>
+    </section>
+  {% endif %}
+{% endblock %}

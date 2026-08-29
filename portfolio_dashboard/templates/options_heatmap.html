@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+{% block title %}Optie heatmap{% endblock %}
+{% block content %}
+  <div class="options-tabs" aria-label="Optie secties">
+    <a href="{{ url_for('options') }}">Overzicht</a>
+    <a href="{{ url_for('options_heatmap') }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}" aria-current="page">Heatmap</a>
+    <a href="{{ url_for('options_chains') }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">Option Chains</a>
+  </div>
+
+  <section class="card heatmap-decision-card">
+    <div class="card-header">
+      <div>
+        <p class="eyebrow">Controls</p>
+        <h2>Heatmap instellen</h2>
+      </div>
+      <span>{{ dashboard.option_chain.parsed_count_label }} puts · {{ dashboard.option_chain.valid_count_label }} bruikbaar · {{ dashboard.option_chain.target_label }}</span>
+    </div>
+    <form class="heatmap-decision-form" action="{{ url_for('options_heatmap') }}" method="get">
+      <input name="strike_mode" type="hidden" value="{{ dashboard.inputs.strike_mode }}">
+      <input name="strike_pct" type="hidden" value="{{ dashboard.inputs.strike_pct }}">
+      <input name="strike" type="hidden" value="{{ dashboard.inputs.strike }}">
+      <input name="dte" type="hidden" value="{{ dashboard.inputs.dte }}">
+      <input name="iv_pct" type="hidden" value="{{ dashboard.inputs.iv_pct }}">
+      <input name="rate_pct" type="hidden" value="{{ dashboard.inputs.rate_pct }}">
+      <input name="dividend_pct" type="hidden" value="{{ dashboard.inputs.dividend_pct }}">
+      <input name="score_profile" type="hidden" value="{{ dashboard.inputs.score_profile }}">
+      <input name="slow_bear_move_pct" type="hidden" value="{{ dashboard.inputs.slow_bear_move_pct }}">
+      <input name="slow_bear_months" type="hidden" value="{{ dashboard.inputs.slow_bear_months }}">
+      <input name="optimizer_valid_only" type="hidden" value="{{ dashboard.inputs.optimizer_valid_only }}">
+      <input name="optimizer_strike_min" type="hidden" value="{{ dashboard.inputs.optimizer_strike_min }}">
+      <input name="optimizer_strike_max" type="hidden" value="{{ dashboard.inputs.optimizer_strike_max }}">
+      <input name="optimizer_strike_step" type="hidden" value="{{ dashboard.inputs.optimizer_strike_step }}">
+      <input name="optimizer_dte_min" type="hidden" value="{{ dashboard.inputs.optimizer_dte_min }}">
+      <input name="optimizer_dte_max" type="hidden" value="{{ dashboard.inputs.optimizer_dte_max }}">
+      <input name="optimizer_dte_step" type="hidden" value="{{ dashboard.inputs.optimizer_dte_step }}">
+      <input name="optimizer_roll_min" type="hidden" value="{{ dashboard.inputs.optimizer_roll_min }}">
+      <input name="optimizer_roll_max" type="hidden" value="{{ dashboard.inputs.optimizer_roll_max }}">
+      <input name="optimizer_roll_step" type="hidden" value="{{ dashboard.inputs.optimizer_roll_step }}">
+      <input name="chain_id" type="hidden" value="{{ dashboard.inputs.chain_id }}">
+      <input name="option_chain_filename" type="hidden" value="{{ dashboard.inputs.option_chain_filename }}">
+
+      <fieldset class="heatmap-fieldset heatmap-fieldset-budget">
+        <legend>Budget</legend>
+        <label>
+          <span>Portefeuille</span>
+          <input name="portfolio_value" type="number" min="1" max="1000000000" step="1" value="{{ dashboard.inputs.portfolio_value }}">
+        </label>
+        <label>
+          <span>Budget p/m</span>
+          <input name="monthly_budget_pct" type="number" min="0" max="10" step="0.05" value="{{ dashboard.inputs.monthly_budget_pct }}">
+          <em>%</em>
+        </label>
+        <label>
+          <span>XSP stand</span>
+          <input name="spot" type="number" min="1" max="2000" step="0.01" value="{{ dashboard.inputs.spot }}">
+        </label>
+      </fieldset>
+
+      <fieldset class="heatmap-fieldset heatmap-fieldset-crash">
+        <legend>Crash</legend>
+        <label>
+          <span>Crashduur</span>
+          <input name="crash_day" type="number" min="1" max="365" step="1" value="{{ dashboard.inputs.crash_day }}">
+          <em>d</em>
+        </label>
+        <label>
+          <span>Stress IV</span>
+          <input name="stress_iv_pct" type="number" min="1" max="200" step="0.1" value="{{ dashboard.inputs.stress_iv_pct }}">
+          <em>%</em>
+        </label>
+      </fieldset>
+
+      <fieldset class="heatmap-fieldset heatmap-fieldset-quality">
+        <legend>Kwaliteit</legend>
+        <label>
+          <span>Delta-band</span>
+          <select name="delta_preset" data-delta-preset-select>
+            {% for preset in dashboard.delta_band.presets %}
+              <option value="{{ preset.key }}" {% if preset.selected %}selected{% endif %}>{{ preset.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </fieldset>
+
+      <button type="submit" class="secondary-button">Update heatmap</button>
+
+      <details class="heatmap-score-card" {% if dashboard.inputs.chain_score_mode == 'custom' %}open{% endif %}>
+        <summary>
+          <span>Scoredoel</span>
+          <small>
+            {% for mode in dashboard.chain_score_modes %}
+              {% if mode.selected %}{{ mode.label }} · {{ mode.description }}{% endif %}
+            {% endfor %}
+          </small>
+        </summary>
+        <div class="chain-score-toggle" aria-label="Scoredoel">
+          <div class="chain-score-options">
+            {% for mode in dashboard.chain_score_modes %}
+              <label>
+                <input type="radio" name="chain_score_mode" value="{{ mode.key }}" {% if mode.selected %}checked{% endif %}>
+                <strong>{{ mode.label }}</strong>
+                <small>{{ mode.description }}</small>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="chain-score-custom" aria-label="Custom scorewegingen">
+          <div class="chain-score-custom-intro">
+            <strong>Custom weging</strong>
+            <span>Gebruik deze sliders alleen als je bewust wilt sturen op dekking, payout, premie-efficiëntie of straf op extreme uitkomsten.</span>
+          </div>
+          <label>
+            <span>Dekking</span>
+            <input data-score-slider name="chain_weight_coverage" type="range" min="0" max="5" step="0.1" value="{{ dashboard.inputs.chain_weight_coverage }}">
+            <output>{{ dashboard.inputs.chain_weight_coverage }}</output>
+          </label>
+          <label>
+            <span>Netto payout</span>
+            <input data-score-slider name="chain_weight_payout" type="range" min="0" max="5" step="0.1" value="{{ dashboard.inputs.chain_weight_payout }}">
+            <output>{{ dashboard.inputs.chain_weight_payout }}</output>
+          </label>
+          <label>
+            <span>Premie-efficiëntie</span>
+            <input data-score-slider name="chain_weight_efficiency" type="range" min="0" max="5" step="0.1" value="{{ dashboard.inputs.chain_weight_efficiency }}">
+            <output>{{ dashboard.inputs.chain_weight_efficiency }}</output>
+          </label>
+          <label>
+            <span>Overhedge-straf</span>
+            <input data-score-slider name="chain_weight_overhedge" type="range" min="0" max="5" step="0.1" value="{{ dashboard.inputs.chain_weight_overhedge }}">
+            <output>{{ dashboard.inputs.chain_weight_overhedge }}</output>
+          </label>
+          <label>
+            <span>Kwaliteitsstraf</span>
+            <input data-score-slider name="chain_weight_quality" type="range" min="0" max="5" step="0.1" value="{{ dashboard.inputs.chain_weight_quality }}">
+            <output>{{ dashboard.inputs.chain_weight_quality }}</output>
+          </label>
+        </div>
+      </details>
+
+      <details class="heatmap-model-assumptions">
+        <summary>
+          <span>Modelaannames</span>
+          <small>IV stap {{ dashboard.inputs.stress_iv_step_pct }}pt · rente {{ dashboard.inputs.rate_pct }}% · dividend {{ dashboard.inputs.dividend_pct }}% · roll {{ dashboard.inputs.roll_dte if dashboard.inputs.roll_mode == 'dte' else dashboard.inputs.roll_days }} {{ 'DTE' if dashboard.inputs.roll_mode == 'dte' else 'dagen' }}</small>
+        </summary>
+        <div class="heatmap-model-grid">
+          <label>
+            <span>IV stap (pt)</span>
+            <input name="stress_iv_step_pct" type="number" min="0" max="50" step="0.1" value="{{ dashboard.inputs.stress_iv_step_pct }}">
+          </label>
+          <label>
+            <span>Rollmodus</span>
+            <select name="roll_mode">
+              {% for mode in dashboard.roll_modes %}
+                <option value="{{ mode.key }}" {% if mode.selected %}selected{% endif %}>{{ mode.label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            <span>Roll dagen (d)</span>
+            <input name="roll_days" type="number" min="1" max="365" step="1" value="{{ dashboard.inputs.roll_days }}">
+          </label>
+          <label>
+            <span>Roll DTE</span>
+            <input name="roll_dte" type="number" min="1" max="365" step="1" value="{{ dashboard.inputs.roll_dte }}">
+          </label>
+          <div class="heatmap-delta-range">
+            <span>Custom delta</span>
+            <label data-delta-custom-field>
+              <span>Min</span>
+              <input name="delta_min" type="number" min="-1" max="0" step="0.001" value="{{ dashboard.inputs.delta_min }}" {% if dashboard.inputs.delta_preset != 'custom' %}disabled{% endif %}>
+            </label>
+            <label data-delta-custom-field>
+              <span>Max</span>
+              <input name="delta_max" type="number" min="-1" max="0" step="0.001" value="{{ dashboard.inputs.delta_max }}" {% if dashboard.inputs.delta_preset != 'custom' %}disabled{% endif %}>
+            </label>
+          </div>
+        </div>
+      </details>
+    </form>
+  </section>
+
+  <section class="card heatmap-decision-card heatmap-output-card">
+    {% if dashboard.option_chain.heatmap.has_rows %}
+      {% if dashboard.option_chain.map.has_points %}
+        <div class="option-map-header">
+          <div>
+            <strong>Scenario-resultaat map</strong>
+            <span>{{ dashboard.option_chain.map.summary_label }}</span>
+          </div>
+          <small>X-as = DTE bij aankoop · Y-as = drawdown · cel = beste optie uit je ingeladen chain, gewaardeerd na de ingestelde crashduur.</small>
+        </div>
+        <div class="scenario-result-map-scroll">
+          <table class="scenario-result-map">
+            <thead>
+              <tr>
+                <th>{{ dashboard.option_chain.map.y_axis_label }}</th>
+                {% for column in dashboard.option_chain.map.columns %}
+                  <th>{{ column.label }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in dashboard.option_chain.map.rows %}
+                <tr>
+                  <th>{{ row.label }}</th>
+                  {% for cell in row.cells %}
+                    <td>
+                      {% if cell.is_empty %}
+                        <span class="scenario-result-cell is-empty">-</span>
+                      {% else %}
+                        <button type="button" class="scenario-result-cell {% if not cell.is_valid %}is-muted{% endif %}" style="--result-bg: {{ cell.color }};" title="{{ cell.title }}">
+                          <strong>{{ cell.strike_label }} {{ cell.expiry_label }}</strong>
+                          <span>{{ cell.contract_count_label }}</span>
+                          <small>{{ cell.coverage_label }}</small>
+                        </button>
+                      {% endif %}
+                    </td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="option-map-legend">
+          <span><i class="map-low"></i>Carry zwaar</span>
+          <span><i class="map-mid"></i>Compromis</span>
+          <span><i class="map-high"></i>Sterk</span>
+        </div>
+        {% if dashboard.option_chain.map.has_highlights %}
+          <details class="option-map-explainer">
+            <summary>
+              <span>
+                <strong>Best in class</strong>
+                <small>Waarom de belangrijkste winnaars boven komen drijven.</small>
+              </span>
+            </summary>
+            <div class="option-map-explainer-grid">
+              {% for winner in dashboard.option_chain.map.highlights %}
+                <article>
+                  <header>
+                    <span>{{ winner.drawdown_label }}</span>
+                    <strong>{{ winner.strike_label }} {{ winner.expiry_label }}</strong>
+                  </header>
+                  <dl>
+                    <div>
+                      <dt>Dekking</dt>
+                      <dd>{{ winner.coverage_label }}</dd>
+                    </div>
+                    <div>
+                      <dt>Premie</dt>
+                      <dd>{{ winner.premium_label }}</dd>
+                    </div>
+                    <div>
+                      <dt>Efficiëntie</dt>
+                      <dd>{{ winner.efficiency_label }}</dd>
+                    </div>
+                    <div>
+                      <dt>DTE</dt>
+                      <dd>{{ winner.remaining_dte_label }}</dd>
+                    </div>
+                  </dl>
+                  <p>{{ winner.primary_reason }}</p>
+                  <ul>
+                    {% for reason in winner.reason_labels %}
+                      <li>{{ reason }}</li>
+                    {% endfor %}
+                  </ul>
+                </article>
+              {% endfor %}
+            </div>
+          </details>
+        {% endif %}
+      {% endif %}
+      <details class="heatmap-diagnostics">
+        <summary class="option-chain-heatmap-header">
+          <div>
+            <strong>Diagnose: chain per drawdown</strong>
+            <span>Controleer netto hedgewaarde en dekking per beschikbare put.</span>
+          </div>
+          <small>Groene rand markeert de beste put binnen die drawdown-kolom.</small>
+        </summary>
+        <div class="option-chain-heatmap-scroll">
+          <table class="option-chain-heatmap-table">
+            <thead>
+              <tr>
+                <th>Put / aantal</th>
+                {% for column in dashboard.option_chain.heatmap.columns %}
+                  <th>{{ column.label }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in dashboard.option_chain.heatmap.rows %}
+                <tr>
+                  <th>
+                    <strong>{{ row.series_label }}</strong>
+                    <small>{{ row.meta_label }}</small>
+                    <small>{{ row.greeks_label }}</small>
+                    <em class="result {{ row.quality_class }}">{{ row.quality_label }}</em>
+                  </th>
+                  {% for cell in row.cells %}
+                    <td>
+                      <button type="button" class="option-chain-heatmap-cell {% if cell.is_best %}is-best{% endif %} {% if not cell.is_valid %}is-muted{% endif %}" style="--heatmap-bg: {{ cell.color }};" title="{{ cell.title }}">
+                        <strong>{{ cell.net_label }}</strong>
+                        <span>{{ cell.coverage_label }}</span>
+                      </button>
+                    </td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <footer class="source-note">{{ dashboard.option_chain.note }}</footer>
+    {% else %}
+      <div class="empty-state heatmap-empty-state">
+        <strong>Nog geen option chain geladen</strong>
+        <p>Plak je DEGIRO-chain eerst in Option Chains. Daarna neem je dezelfde data mee naar deze heatmap-tab.</p>
+        <a class="secondary-button" href="{{ url_for('options_chains') }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">Option chain laden</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <script>
+    document.querySelectorAll("[data-roll-control]").forEach((control) => {
+      const rollModeInputs = control.querySelectorAll("[data-roll-mode]");
+      const rollDaysField = control.querySelector("[data-roll-days-field]");
+      const rollDteField = control.querySelector("[data-roll-dte-field]");
+      if (!rollModeInputs.length || !rollDaysField || !rollDteField) return;
+      const renderRollFields = () => {
+        const selectedRollMode = control.querySelector("[data-roll-mode]:checked")?.value || "days";
+        const useRemainingDte = selectedRollMode === "dte";
+        rollDaysField.classList.toggle("is-hidden", useRemainingDte);
+        rollDteField.classList.toggle("is-hidden", !useRemainingDte);
+      };
+      rollModeInputs.forEach((input) => input.addEventListener("change", renderRollFields));
+      renderRollFields();
+    });
+
+    const deltaPresetSelect = document.querySelector("[data-delta-preset-select]");
+    const deltaCustomFields = document.querySelectorAll("[data-delta-custom-field]");
+    if (deltaPresetSelect && deltaCustomFields.length) {
+      const renderDeltaFields = () => {
+        const isCustom = deltaPresetSelect.value === "custom";
+        deltaCustomFields.forEach((field) => {
+          field.classList.toggle("is-disabled", !isCustom);
+          field.querySelectorAll("input").forEach((input) => {
+            input.disabled = !isCustom;
+          });
+        });
+      };
+      deltaPresetSelect.addEventListener("change", renderDeltaFields);
+      renderDeltaFields();
+    }
+
+    document.querySelectorAll("[data-score-slider]").forEach((slider) => {
+      const output = slider.parentElement?.querySelector("output");
+      const render = () => {
+        if (output) output.textContent = slider.value;
+      };
+      slider.addEventListener("input", render);
+      render();
+    });
+  </script>
+{% endblock %}

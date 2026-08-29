@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+  {% if dashboard.available %}
+    <section class="dashboard-heading">
+      <div class="as-of"><span>Momentopname</span><strong>{{ dashboard.snapshot_date }}</strong></div>
+    </section>
+
+    <section class="kpi-grid" aria-label="Kerncijfers">
+      <article class="kpi primary"><span>Totale waarde</span><strong>{{ dashboard.total_value }}</strong><small>Inclusief cash</small></article>
+      <article class="kpi"><span>Belegd vermogen</span><strong>{{ dashboard.invested_value }}</strong><small>{{ dashboard.positions }} posities</small></article>
+      <article class="kpi"><span>Netto dividend</span><strong>{{ dashboard.net_dividend }}</strong><small>Hele historie</small></article>
+      <article class="kpi"><span>Totale kosten</span><strong>{{ dashboard.costs }}</strong><small>Hele historie</small></article>
+    </section>
+
+    <section class="dashboard-grid">
+      <article class="card chart-card allocation-card">
+        <header class="card-header"><div><p class="eyebrow">{{ dashboard.snapshot_date }}</p><h2>Portefeuille</h2></div><span>{{ dashboard.positions }} posities</span></header>
+        <div class="allocation-content">
+          <div class="donut-wrap">
+            <svg class="donut" viewBox="0 0 42 42" role="img" aria-label="Portefeuilleverdeling">
+              <circle class="donut-track" cx="21" cy="21" r="15.9155" pathLength="100" transform="rotate(-90 21 21)"></circle>
+              {% for item in dashboard.allocation %}
+                <circle class="donut-segment" cx="21" cy="21" r="15.9155" pathLength="100" transform="rotate(-90 21 21)" stroke="{{ item.color }}" stroke-dasharray="{{ item.percent }} {{ 100 - item.percent }}" stroke-dashoffset="{{ -item.offset }}"><title>{{ item.name }}: {{ item.percent_label }}</title></circle>
+              {% endfor %}
+              {% for item in dashboard.allocation if item.donut_label %}
+                <text class="donut-label" x="{{ item.label_x }}" y="{{ item.label_y }}">{{ item.donut_label }}</text>
+              {% endfor %}
+            </svg>
+            <div class="donut-center"><small>Totaal</small><strong>{{ dashboard.total_value }}</strong></div>
+          </div>
+          <div class="allocation-list">
+            {% for item in dashboard.allocation %}
+              <div class="allocation-row">
+                <i style="--dot: {{ item.color }}"></i>
+                <span title="{{ item.name }}">{{ item.name }}</span>
+                <small>{{ item.value_label }}</small>
+                <strong class="allocation-percent">{{ item.percent_label }}</strong>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </article>
+
+      <article class="card chart-card performance-card">
+        {% if dashboard.performance.available %}
+          <header class="card-header">
+            <div>
+              <p class="eyebrow">Persoonlijk rendement</p>
+            </div>
+            <span>Sinds {{ dashboard.performance.start_date_label }}</span>
+          </header>
+          <div class="performance-details">
+            <div class="performance-metric">
+              <span>Rendement</span>
+              <strong>{{ dashboard.performance.modified_dietz_label }}</strong>
+            </div>
+            <div class="performance-metric">
+              <span>Netto inleg</span>
+              <strong>{{ dashboard.performance.net_contributions_label }}</strong>
+            </div>
+            <div class="performance-metric">
+              <span>Resultaat</span>
+              <strong>{{ dashboard.performance.total_result_label }}</strong>
+            </div>
+            <div class="performance-metric">
+              <span>Geannualiseerd</span>
+              <strong>{{ dashboard.performance.annualized_return_label }}</strong>
+            </div>
+          </div>
+        {% else %}
+          <header class="card-header"><div><p class="eyebrow">Rendement</p><h2>Nog niet beschikbaar</h2></div></header>
+          <p>Importeer een volledig rekeningoverzicht met je stortingshistorie om rendement te berekenen.</p>
+          <a href="{{ url_for('history') }}">Bekijk brondata →</a>
+        {% endif %}
+      </article>
+
+      <article class="card chart-card wide-card income-card">
+        <header class="card-header">
+          <div><p class="eyebrow">Laatste 12 maanden</p><h2>Dividend & kosten</h2></div>
+          <div class="chart-legend"><span><i class="legend-dividend"></i>Netto dividend</span><span><i class="legend-cost"></i>Kosten</span></div>
+        </header>
+        <div class="bar-chart" aria-label="Dividend en kosten per maand">
+          {% for item in dashboard.income %}
+            <div class="bar-group">
+              <div class="bars">
+                {% if item.dividend %}<div class="bar-stack" style="height: {{ item.dividend_height }}%"><span>{{ item.dividend_rounded }}</span><i class="bar dividend" title="{{ item.label }}: {{ item.dividend_label }} dividend"></i></div>{% endif %}
+                <i class="bar cost" style="height: {{ item.cost_height }}%" title="{{ item.label }}: {{ item.cost_label }} kosten"></i>
+              </div>
+              <small>{{ item.label }}</small>
+            </div>
+          {% endfor %}
+        </div>
+      </article>
+
+      {% if dashboard.etf_analysis.available %}
+        <article class="card chart-card wide-card etf-card">
+          <header class="card-header">
+            <div><p class="eyebrow">Look-through analyse</p><h2>Opbouw ETF-portefeuille</h2></div>
+            <div class="etf-actions">
+              <span>{{ dashboard.etf_analysis.funds }} ETF’s · {{ dashboard.etf_analysis.value }}</span>
+              <form action="{{ url_for('refresh_etf_data') }}" method="post"><button type="submit" class="secondary-button">ETF-data vernieuwen</button></form>
+            </div>
+          </header>
+          <div class="exposure-grid">
+            <section class="exposure-panel">
+              <h3>Region exposure</h3>
+              {% for item in dashboard.etf_analysis.regions %}
+                <div class="exposure-row"><div><span>{{ item.label }}</span><strong>{{ item.percent_label }}</strong></div><i><b style="width: {{ item.width }}%"></b></i></div>
+              {% endfor %}
+            </section>
+            <section class="exposure-panel">
+              <h3>Sector exposure</h3>
+              {% for item in dashboard.etf_analysis.sectors %}
+                <div class="exposure-row"><div><span>{{ item.label }}</span><strong>{{ item.percent_label }}</strong></div><i><b style="width: {{ item.width }}%"></b></i></div>
+              {% endfor %}
+            </section>
+            <section class="exposure-panel holdings-panel">
+              <h3>Top holdings</h3>
+              {% for item in dashboard.etf_analysis.top_holdings %}
+                <div class="exposure-row"><div><span>{{ item.label }}</span><strong>{{ item.percent_label }}</strong></div><i><b style="width: {{ item.width }}%"></b></i></div>
+              {% endfor %}
+              <p>De tien hierboven getoonde bedrijven vormen samen {{ dashboard.etf_analysis.displayed_concentration_label }} van de ETF-portefeuille.</p>
+            </section>
+          </div>
+          <footer class="source-note">
+            Bron: justETF-profielen{% if dashboard.etf_analysis.refreshed_on %} · opgehaald op {{ dashboard.etf_analysis.refreshed_on }}{% endif %}.
+          </footer>
+        </article>
+      {% endif %}
+
+      <article class="card chart-card wide-card activity-card">
+        <header class="card-header">
+          <div><p class="eyebrow">Laatste 12 maanden</p><h2>Handelsactiviteit</h2></div>
+          <div class="chart-legend"><span><i class="legend-buy"></i>Aankopen</span><span><i class="legend-sell"></i>Verkopen</span></div>
+        </header>
+        <div class="bar-chart activity-chart" aria-label="Aankopen en verkopen per maand">
+          {% for item in dashboard.activity %}
+            <div class="bar-group">
+              <div class="bars">
+                {% if item.buys %}<div class="bar-stack count-stack" style="height: {{ item.buy_height }}%"><span>{{ item.buys }}</span><i class="bar buy" title="{{ item.label }}: {{ item.buys }} aankopen"></i></div>{% endif %}
+                {% if item.sells %}<div class="bar-stack count-stack" style="height: {{ item.sell_height }}%"><span>{{ item.sells }}</span><i class="bar sell" title="{{ item.label }}: {{ item.sells }} verkopen"></i></div>{% endif %}
+              </div>
+              <small>{{ item.label }}</small>
+            </div>
+          {% endfor %}
+        </div>
+      </article>
+    </section>
+
+    <section class="import-strip">
+      <div><strong>Nieuwe export?</strong><span>Werk het dashboard bij met je nieuwste DEGIRO-export.</span></div>
+      <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
+        <label for="file">DEGIRO-export</label><input id="file" name="file" type="file" accept=".csv,text/csv" required><button type="submit">Importeren</button>
+      </form>
+    </section>
+  {% else %}
+    <section class="hero">
+      <p class="eyebrow">Portfolio dashboard</p><h1>Je DEGIRO-data op één plek</h1>
+      <p>Importeer eerst een portfolio-export om het visuele dashboard op te bouwen.</p>
+    </section>
+    <section class="card upload-card">
+      <h2>CSV importeren</h2>
+      <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
+        <label for="file">DEGIRO-export</label><input id="file" name="file" type="file" accept=".csv,text/csv" required><button type="submit">Importeren</button>
+      </form>
+    </section>
+  {% endif %}
+{% endblock %}
