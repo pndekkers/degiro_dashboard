@@ -14,10 +14,42 @@ from .imports.degiro_csv import CsvImportError, DegiroFileKind, load_csv_preview
 from .performance import calculate_performance
 
 COLORS = ("#176b4d", "#4aa578", "#8bc4a2", "#d4a72c", "#db7c5c", "#6f82a8", "#9b73ad", "#b8c2ba")
+REGION_COLORS = {
+    "North America": "#176b4d",
+    "United Kingdom": "#4aa578",
+    "Europe Developed": "#79b995",
+    "Europe Emerging": "#bdd8c5",
+    "Japan": "#db7c5c",
+    "Asia Developed": "#9b73ad",
+    "Asia Emerging": "#6f82a8",
+    "Australasia": "#d4a72c",
+    "Latin America": "#c5634e",
+    "Africa/Middle East": "#526c9b",
+    "Other": "#9aa59e",
+}
+SECTOR_COLORS = {
+    "Technology": "#176b4d",
+    "Financial Services": "#3b8f69",
+    "Healthcare": "#70ad8e",
+    "Consumer Cyclical": "#db7c5c",
+    "Consumer Defensive": "#b95f67",
+    "Communication Services": "#d4a72c",
+    "Industrials": "#e0be5b",
+    "Energy": "#9bc9ae",
+    "Utilities": "#526c9b",
+    "Basic Materials": "#6f82a8",
+    "Real Estate": "#9b73ad",
+    "Other": "#9aa59e",
+}
 MONTHS = ("jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec")
 
 
-def build_dashboard(upload_dir: Path) -> dict:
+def build_dashboard(
+    upload_dir: Path,
+    *,
+    income_view: str = "12m",
+    activity_view: str = "12m",
+) -> dict:
     documents = {}
     for path in sorted(upload_dir.glob("*.csv"), key=lambda item: item.stat().st_mtime, reverse=True):
         try:
@@ -50,6 +82,24 @@ def build_dashboard(upload_dir: Path) -> dict:
 
     income, lifetime_net_dividend, lifetime_costs, unmatched = _income_data(account_rows, month_keys)
     activity = _activity_data(transaction_rows, month_keys)
+    income_years = _income_years(account_rows)
+    activity_years = _activity_years(transaction_rows)
+    income_view = _resolve_view(income_view)
+    activity_view = _resolve_view(activity_view)
+    income_chart_data = _income_chart_for_view(
+        account_rows,
+        income,
+        lifetime_net_dividend,
+        lifetime_costs,
+        income_years,
+        income_view,
+    )
+    activity_chart_data = _activity_chart_for_view(
+        transaction_rows,
+        activity,
+        activity_years,
+        activity_view,
+    )
     etf_analysis = _etf_analysis(portfolio.rows)
     performance = calculate_performance(
         account_rows,
@@ -67,10 +117,14 @@ def build_dashboard(upload_dir: Path) -> dict:
             }
         )
     chart_max = max(
-        [item["dividend"] for item in income] + [item["costs"] for item in income] + [Decimal(1)]
+        [item["dividend"] for item in income_chart_data]
+        + [item["costs"] for item in income_chart_data]
+        + [Decimal(1)]
     )
     activity_max = max(
-        [item["buys"] for item in activity] + [item["sells"] for item in activity] + [1]
+        [item["buys"] for item in activity_chart_data]
+        + [item["sells"] for item in activity_chart_data]
+        + [1]
     )
 
     allocation_total = sum((max(item["value"], Decimal()) for item in allocation), Decimal())
@@ -91,15 +145,18 @@ def build_dashboard(upload_dir: Path) -> dict:
             item["label_y"] = 21 - 15.9155 * math.cos(angle)
             item["donut_label"] = f"{item['name']} {item['percent']:.0f}%"
 
-    for item in income:
+    for item in income_chart_data:
         item["dividend_height"] = float(item["dividend"] / chart_max * 100)
         item["cost_height"] = float(item["costs"] / chart_max * 100)
         item["dividend_label"] = _eur(item["dividend"])
         item["dividend_rounded"] = _eur_rounded(item["dividend"])
         item["cost_label"] = _eur(item["costs"])
-    for item in activity:
+        item["cost_rounded"] = _eur_rounded(item["costs"])
+    for item in activity_chart_data:
         item["buy_height"] = item["buys"] / activity_max * 100
         item["sell_height"] = item["sells"] / activity_max * 100
+
+    portfolio_charts = _portfolio_charts(etf_analysis, income, activity)
 
     return {
         "available": True,
@@ -114,7 +171,22 @@ def build_dashboard(upload_dir: Path) -> dict:
         "allocation": allocation,
         "income": income,
         "activity": activity,
+        "income_chart": {
+            "series": income_chart_data,
+            "selected_view": income_view,
+            "options": _view_options(income_view),
+            "eyebrow": _view_eyebrow(income_view),
+            "aria_label": _view_aria_label("Dividend en kosten", income_view),
+        },
+        "activity_chart": {
+            "series": activity_chart_data,
+            "selected_view": activity_view,
+            "options": _view_options(activity_view),
+            "eyebrow": _view_eyebrow(activity_view),
+            "aria_label": _view_aria_label("Aankopen en verkopen", activity_view),
+        },
         "etf_analysis": etf_analysis,
+        "portfolio_charts": portfolio_charts,
         "unmatched_currency_rows": unmatched,
     }
 
@@ -259,6 +331,206 @@ def _activity_data(rows: list[list[str]], month_keys: list[tuple[int, int]]) -> 
     ]
 
 
+def _income_years(rows: list[list[str]]) -> list[int]:
+    years = set()
+    for row in rows:
+        row_date = _date(row[0])
+        description = row[5].casefold()
+        if row_date and (
+            description in {"dividend", "dividendbelasting"}
+            or (description.startswith("degiro ") and description != "degiro cash sweep transfer")
+        ):
+            years.add(row_date.year)
+    return sorted(years, reverse=True)
+
+
+def _activity_years(rows: list[list[str]]) -> list[int]:
+    return sorted(
+        {
+            row_date.year
+            for row in rows
+            if (row_date := _date(row[0])) and _decimal(row[6]) != 0
+        },
+        reverse=True,
+    )
+
+
+def _resolve_view(value: str) -> str:
+    return value if value in {"12m", "yearly", "all"} else "12m"
+
+
+def _view_options(selected: str) -> list[dict]:
+    values = [
+        ("12m", "Laatste 12 maanden"),
+        ("yearly", "Per jaar"),
+        ("all", "Totaal"),
+    ]
+    return [
+        {"value": value, "label": label, "selected": value == selected}
+        for value, label in values
+    ]
+
+
+def _view_eyebrow(view: str) -> str:
+    return {
+        "12m": "Laatste 12 maanden",
+        "yearly": "Per kalenderjaar",
+        "all": "Hele historie",
+    }[view]
+
+
+def _view_aria_label(title: str, view: str) -> str:
+    suffix = {
+        "12m": "per maand over de laatste 12 maanden",
+        "yearly": "per kalenderjaar",
+        "all": "over de hele historie",
+    }[view]
+    return f"{title} {suffix}"
+
+
+def _income_chart_for_view(
+    rows: list[list[str]],
+    trailing_income: list[dict],
+    lifetime_dividend: Decimal,
+    lifetime_costs: Decimal,
+    years: list[int],
+    view: str,
+) -> list[dict]:
+    if view == "12m":
+        return [dict(item) for item in trailing_income]
+    if view == "all":
+        return [{"label": "Totaal", "dividend": lifetime_dividend, "costs": lifetime_costs}]
+
+    series = []
+    for year in sorted(years):
+        year_rows = [
+            row for row in rows if (row_date := _date(row[0])) and row_date.year == year
+        ]
+        _, dividend, costs, _ = _income_data(year_rows, [])
+        series.append({"label": str(year), "dividend": dividend, "costs": costs})
+    return series
+
+
+def _activity_chart_for_view(
+    rows: list[list[str]],
+    trailing_activity: list[dict],
+    years: list[int],
+    view: str,
+) -> list[dict]:
+    if view == "12m":
+        return [dict(item) for item in trailing_activity]
+
+    def totals(selected_rows: list[list[str]]) -> tuple[int, int]:
+        return (
+            sum(_decimal(row[6]) > 0 for row in selected_rows),
+            sum(_decimal(row[6]) < 0 for row in selected_rows),
+        )
+
+    if view == "all":
+        buys, sells = totals(rows)
+        return [{"label": "Totaal", "buys": buys, "sells": sells}]
+
+    series = []
+    for year in sorted(years):
+        year_rows = [
+            row for row in rows if (row_date := _date(row[0])) and row_date.year == year
+        ]
+        buys, sells = totals(year_rows)
+        series.append({"label": str(year), "buys": buys, "sells": sells})
+    return series
+
+
+def _portfolio_charts(
+    etf_analysis: dict,
+    income: list[dict],
+    activity: list[dict],
+) -> dict:
+    regions = []
+    sectors = []
+    if etf_analysis.get("available"):
+        regions = [
+            {"label": item["label"], "value": item["percent"], "value_label": item["percent_label"]}
+            for item in etf_analysis["regions"]
+        ]
+        sectors = [
+            {"label": item["label"], "value": item["percent"], "value_label": item["percent_label"]}
+            for item in etf_analysis["sectors"]
+        ]
+
+    dividend = sum((item["dividend"] for item in income), Decimal())
+    costs = sum((item["costs"] for item in income), Decimal())
+    buys = sum(item["buys"] for item in activity)
+    sells = sum(item["sells"] for item in activity)
+
+    charts = {
+        "regions": _pie_chart(
+            regions,
+            REGION_COLORS,
+            center_label="ETF's",
+            total_label=etf_analysis.get("value"),
+        ),
+        "sectors": _pie_chart(
+            sectors,
+            SECTOR_COLORS,
+            center_label="ETF's",
+            total_label=etf_analysis.get("value"),
+        ),
+        "income": _pie_chart(
+            [
+                {"label": "Netto dividend", "value": dividend, "value_label": _eur(dividend)},
+                {"label": "Kosten", "value": costs, "value_label": _eur(costs)},
+            ],
+            ("#176b4d", "#d4a72c"),
+            center_label="12 maanden",
+        ),
+        "activity": _pie_chart(
+            [
+                {"label": "Aankopen", "value": buys, "value_label": str(buys)},
+                {"label": "Verkopen", "value": sells, "value_label": str(sells)},
+            ],
+            ("#3b8f69", "#9b73ad"),
+            center_label="12 maanden",
+        ),
+    }
+    return charts
+
+
+def _pie_chart(
+    items: list[dict],
+    colors: tuple[str, ...] | dict[str, str],
+    *,
+    center_label: str,
+    total_label: str | None = None,
+) -> dict:
+    positive_items = [item for item in items if Decimal(str(item["value"])) > 0]
+    total = sum((Decimal(str(item["value"])) for item in positive_items), Decimal())
+    offset = Decimal()
+    slices = []
+    for index, item in enumerate(positive_items):
+        value = Decimal(str(item["value"]))
+        percent = value / total * 100 if total else Decimal()
+        slices.append(
+            {
+                **item,
+                "color": (
+                    colors.get(item["label"], COLORS[index % len(COLORS)])
+                    if isinstance(colors, dict)
+                    else colors[index % len(colors)]
+                ),
+                "percent": percent,
+                "percent_label": f"{percent:.1f}".replace(".", ",") + "%",
+                "offset": offset,
+            }
+        )
+        offset += percent
+    return {
+        "available": bool(slices),
+        "items": slices,
+        "center_label": center_label,
+        "total_label": total_label,
+    }
+
+
 def _last_months(anchor: date, count: int) -> list[tuple[int, int]]:
     months = []
     year, month = anchor.year, anchor.month
@@ -312,7 +584,8 @@ def _etf_analysis(rows: list[list[str]]) -> dict:
 
     def prepare(items: list[dict]) -> list[dict]:
         for item in items:
-            item["percent_label"] = f"{item['percent']:.0f}%"
+            decimals = 1 if 0 < item["percent"] < 1 else 0
+            item["percent_label"] = f"{item['percent']:.{decimals}f}%".replace(".", ",")
             item["width"] = float(item["percent"])
         return items
 

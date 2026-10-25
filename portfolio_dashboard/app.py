@@ -46,7 +46,15 @@ def create_app(test_config: dict | None = None) -> Flask:
     def index():
         upload_dir = Path(app.config["UPLOAD_FOLDER"])
         uploads = _uploaded_csv_files(upload_dir)
-        return render_template("index.html", uploads=uploads, dashboard=build_dashboard(upload_dir))
+        return render_template(
+            "index.html",
+            uploads=uploads,
+            dashboard=build_dashboard(
+                upload_dir,
+                income_view=request.args.get("income_view", "12m"),
+                activity_view=request.args.get("activity_view", "12m"),
+            ),
+        )
 
     @app.post("/upload")
     def upload():
