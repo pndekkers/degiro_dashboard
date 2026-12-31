@@ -14,25 +14,27 @@ import subprocess
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-from .imports.degiro_csv import CsvImportError, DegiroFileKind, load_csv_preview
+from .degiro_files import latest_portfolio, load_exports
 
 ETF_PROFILES = {
     "NL0011683594": {
         "name": "TDIV",
-        "as_of": "31-05-2026",
-        "source": "https://www.justetf.com/uk/etf-profile.html?isin=NL0011683594",
-        "country_source": "https://api.fundinfo.com/document/957a5214840c37ceeb90199919336050_124891/MR_GB_en_NL0011683594_YES_2026-05-31.pdf",
-        "countries": {"United States": 23.21, "United Kingdom": 10.82, "France": 9.78, "Switzerland": 9.74, "Canada": 6.94, "Germany": 6.76, "Japan": 6.50, "Australia": 6.18, "Other": 20.07},
-        "sectors": {"Financial Services": 31.38, "Energy": 20.48, "Healthcare": 9.07, "Communication Services": 8.66, "Other": 30.41},
-        "top_holdings": {"Exxon Mobil Corp.": 5.94, "Verizon Communications": 4.74, "TotalEnergies SE": 3.82, "Nestlé SA": 3.61, "Shell Plc": 3.60, "Pfizer Inc.": 3.58, "Roche Holding AG": 3.06, "PepsiCo, Inc.": 2.94, "Allianz SE": 2.60, "BP Plc": 2.34},
-        "characteristics": {"index": "Morningstar Developed Markets Large Cap Dividend Leaders", "focus": "Equity, World, Dividend", "ter": "0.38%", "holdings": "101", "replication": "Physical (Full replication)", "distribution": "Distributing", "currency": "EUR", "fund_size": "GBP 6,955m"},
+        "as_of": "30-09-2026",
+        "source": "https://www.vaneck.com/uk/en/investments/dividend-etf/overview",
+        "country_source": "https://www.vaneck.com/uk/en/investments/dividend-etf/index",
+        "countries": {"United Kingdom": 17.0, "United States": 16.0, "France": 12.6, "Italy": 8.9, "Germany": 7.2, "Australia": 6.8, "Spain": 5.8, "Switzerland": 4.6, "Japan": 4.2, "Canada": 3.6, "Denmark": 2.7, "Netherlands": 1.9, "Sweden": 1.9, "Singapore": 1.7, "Finland": 1.6, "Norway": 1.2, "Belgium": 0.9, "China": 0.5, "Austria": 0.5, "Portugal": 0.3, "Brazil": 0.1},
+        "sector_source": "https://www.vaneck.com/uk/en/investments/dividend-etf/overview",
+        "sectors": {"Financial Services": 42.5, "Energy": 12.5, "Healthcare": 12.2, "Consumer Defensive": 10.5, "Communication Services": 8.1, "Utilities": 6.9, "Consumer Cyclical": 3.1, "Industrials": 2.7, "Basic Materials": 0.6, "Technology": 0.4, "Other": 0.4},
+        "top_holdings": {"Verizon Communications": 4.71, "HSBC Holdings Plc": 4.61, "Pfizer Inc.": 4.34, "Nestlé SA": 3.75, "Shell Plc": 3.64, "TotalEnergies SE": 3.23, "PepsiCo, Inc.": 2.81, "Allianz SE": 2.73, "Intesa Sanpaolo SpA": 2.58, "Banco Bilbao Vizcaya Argentaria SA": 2.48},
+        "characteristics": {"index": "Morningstar Developed Markets Large Cap Dividend Leaders", "focus": "Equity, World, Dividend", "ter": "0.38%", "holdings": "100", "replication": "Physical (Full replication)", "distribution": "Distributing", "currency": "EUR", "fund_size": "EUR 9,764m"},
     },
     "IE00B3RBWM25": {
         "name": "VWRL",
         "as_of": "31-05-2026",
         "source": "https://www.justetf.com/uk/etf-profile.html?isin=IE00B3RBWM25",
-        "country_source": "https://api.fundinfo.com/document/853f967118d1288de6420b54e029037e_383152/MR_GB_en_IE00B3RBWM25_RES_2026-05-31.pdf",
-        "countries": {"United States": 61.8, "Japan": 5.8, "Taiwan": 3.3, "United Kingdom": 3.2, "Canada": 2.9, "South Korea": 2.9, "China": 2.7, "Switzerland": 2.0, "France": 2.0, "Germany": 1.9, "Other": 11.5},
+        "country_source": "https://www.vanguard.co.uk/professional/product/etf/equity/9505/ftse-all-world-ucits-etf-usd-distributing?tab=portfolio-data",
+        "country_as_of": "30-09-2026",
+        "countries": {"United States": 62.24, "Japan": 6.06, "Taiwan": 3.54, "United Kingdom": 3.12, "Canada": 2.91, "China": 2.67, "South Korea": 2.60, "France": 1.89, "Switzerland": 1.88, "Germany": 1.78, "Australia": 1.53, "India": 1.50, "Netherlands": 1.18, "Spain": 0.84, "Italy": 0.75, "Other": 5.51},
         "sector_source": "https://api.fundinfo.com/document/853f967118d1288de6420b54e029037e_383152/MR_GB_en_IE00B3RBWM25_RES_2026-05-31.pdf",
         "sectors": {"Technology": 35.3, "Financial Services": 14.4, "Industrials": 12.4, "Consumer Cyclical": 11.5, "Healthcare": 7.4, "Energy": 4.0, "Consumer Defensive": 3.8, "Communication Services": 3.5, "Basic Materials": 3.4, "Utilities": 2.6, "Real Estate": 1.8},
         "top_holdings": {"NVIDIA Corp.": 4.44, "Apple": 3.98, "Alphabet Inc.": 3.30, "Microsoft": 2.99, "Amazon.com, Inc.": 2.17, "Broadcom Inc.": 1.56, "Taiwan Semiconductor Manufacturing Co., Ltd.": 1.46, "Meta Platforms": 1.36, "Tesla": 1.14},
@@ -197,7 +199,10 @@ def load_etf_profiles() -> dict:
         if not isinstance(values, dict):
             continue
         if isin in profiles:
-            profiles[isin].update(values)
+            candidate = deepcopy(values)
+            _keep_better_cached_countries(profiles[isin], candidate)
+            _keep_better_cached_sectors(profiles[isin], candidate)
+            profiles[isin].update(candidate)
         else:
             profiles[isin] = deepcopy(values)
     return {isin: _normalise_profile(profile) for isin, profile in profiles.items()}
@@ -242,6 +247,7 @@ def refresh_etf_profiles(upload_dir: Path, timeout: int = 15) -> dict:
         _enhance_countries_from_factsheet(isin, page, parsed, timeout)
         _enhance_sectors_from_factsheet(isin, page, parsed, timeout)
         _keep_better_cached_countries(profile, parsed)
+        _keep_better_cached_sectors(profile, parsed)
         profile.update(parsed)
         profile["source"] = url
         updated += 1
@@ -327,20 +333,15 @@ def _fetch_url_bytes(
 
 
 def _portfolio_positions(upload_dir: Path) -> dict[str, str]:
-    for path in sorted(upload_dir.glob("*.csv"), key=lambda item: item.stat().st_mtime, reverse=True):
-        try:
-            document = load_csv_preview(path, limit=100_000)
-        except CsvImportError:
-            continue
-        if document.kind is not DegiroFileKind.PORTFOLIO:
-            continue
-        return {
-            row[1].upper(): row[0]
-            for row in document.rows
-            if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{10}", row[1].upper())
-            and not re.search(r"\s(?:[CP]\d|[CP]\s)", row[0].upper())
-        }
-    return {}
+    latest = latest_portfolio(load_exports(upload_dir))
+    if not latest:
+        return {}
+    return {
+        row[1].upper(): row[0]
+        for row in latest.document.rows
+        if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{10}", row[1].upper())
+        and not re.search(r"\s(?:[CP]\d|[CP]\s)", row[0].upper())
+    }
 
 
 def _parse_justetf(page: str) -> dict:
@@ -694,6 +695,15 @@ def _keep_better_cached_countries(profile: dict, parsed: dict) -> None:
         parsed["regions"] = _countries_to_regions(existing)
         if profile.get("country_source"):
             parsed["country_source"] = profile["country_source"]
+
+
+def _keep_better_cached_sectors(profile: dict, parsed: dict) -> None:
+    existing = profile.get("sectors", {})
+    fetched = parsed.get("sectors", {})
+    if existing and fetched and _is_better_breakdown(fetched, existing):
+        parsed["sectors"] = existing
+        if profile.get("sector_source"):
+            parsed["sector_source"] = profile["sector_source"]
 
 
 def _parse_breakdown(lines: list[str], heading: str) -> dict[str, float]:

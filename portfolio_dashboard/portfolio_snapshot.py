@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 import json
 import re
 
+from .degiro_files import export_date, latest_portfolio, load_exports
 from .etf_profiles import load_etf_profiles
 from .imports.degiro_csv import CsvImportError, DegiroFileKind, CsvPreview, load_csv_preview
 
@@ -79,14 +80,10 @@ class PortfolioSnapshot:
 
 
 def load_latest_portfolio_snapshot(upload_dir: Path) -> PortfolioSnapshot:
-    """Load the newest valid DEGIRO portfolio export from an upload directory."""
-    for path in sorted(upload_dir.glob("*.csv"), key=lambda item: item.stat().st_mtime, reverse=True):
-        try:
-            document = load_csv_preview(path, limit=100_000)
-        except CsvImportError:
-            continue
-        if document.kind is DegiroFileKind.PORTFOLIO:
-            return build_portfolio_snapshot(path, document)
+    """Load the DEGIRO portfolio export with the latest export date."""
+    latest = latest_portfolio(load_exports(upload_dir))
+    if latest:
+        return build_portfolio_snapshot(latest.path, latest.document)
     raise CsvImportError("Geen geldige DEGIRO Portfolio-CSV gevonden.")
 
 
@@ -140,7 +137,7 @@ def build_portfolio_snapshot(path: Path, document: CsvPreview | None = None) -> 
             "De DEGIRO Portfolio-export bevat geen expliciete noteringsvaluta; quote_currency blijft leeg."
         )
     return PortfolioSnapshot(
-        as_of=_snapshot_date(path),
+        as_of=export_date(path),
         positions=tuple(positions),
         warnings=tuple(dict.fromkeys(warnings)),
     )
@@ -200,14 +197,3 @@ def _asset_class(name: str, isin: str | None, is_cash: bool, profiles: dict) -> 
     if isin and isin in profiles:
         return "equity_etf"
     return "unclassified_security"
-
-
-def _snapshot_date(path: Path) -> date:
-    match = re.search(r"(\d{2})_(\d{2})_(\d{4})", path.stem)
-    if match:
-        day, month, year = map(int, match.groups())
-        try:
-            return date(year, month, day)
-        except ValueError:
-            pass
-    return datetime.fromtimestamp(path.stat().st_mtime).date()

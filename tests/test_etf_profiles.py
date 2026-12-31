@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import json
 import unittest
 from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from portfolio_dashboard.etf_profiles import (
+    ETF_PROFILES,
     FACTSHEET_URLS,
     _enhance_countries_from_factsheet,
     _enhance_sectors_from_factsheet,
@@ -13,16 +15,48 @@ from portfolio_dashboard.etf_profiles import (
     _is_better_country_breakdown,
     _justetf_load_more_url,
     _keep_better_cached_countries,
+    _keep_better_cached_sectors,
     _normalise_profile,
     _parse_breakdown,
     _parse_factsheet_country_breakdown,
     _parse_factsheet_sector_breakdown,
     _parse_justetf_rows,
+    load_etf_profiles,
     refresh_etf_profiles,
 )
 
 
 class EtfProfilesTest(unittest.TestCase):
+    def test_curated_profiles_limit_other_to_official_residuals(self):
+        tdiv = ETF_PROFILES["NL0011683594"]
+        vwrl = ETF_PROFILES["IE00B3RBWM25"]
+
+        self.assertNotIn("Other", tdiv["countries"])
+        self.assertEqual(tdiv["sectors"]["Other"], 0.4)
+        self.assertEqual(vwrl["countries"]["Other"], 5.51)
+
+    def test_stale_cache_cannot_restore_a_larger_other_bucket(self):
+        with TemporaryDirectory() as directory:
+            cache_path = Path(directory) / "etf_profiles.json"
+            cache_path.write_text(
+                json.dumps(
+                    {
+                        "profiles": {
+                            "NL0011683594": {
+                                "countries": {"United States": 50, "Other": 50},
+                                "sectors": {"Financial Services": 70, "Other": 30},
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with patch("portfolio_dashboard.etf_profiles.CACHE_PATH", cache_path):
+                profile = load_etf_profiles()["NL0011683594"]
+
+        self.assertNotIn("Other", profile["countries"])
+        self.assertEqual(profile["sectors"]["Other"], 0.4)
+
     def test_breakdown_continues_after_show_more(self):
         lines = [
             "Countries",
@@ -389,6 +423,38 @@ class EtfProfilesTest(unittest.TestCase):
 
         self.assertEqual(parsed["countries"], profile["countries"])
         self.assertEqual(parsed["country_source"], profile["country_source"])
+
+    def test_better_cached_sectors_are_not_downgraded(self):
+        profile = {
+            "sector_source": "https://example.test/official",
+            "sectors": {
+                "Financial Services": 42.5,
+                "Energy": 12.5,
+                "Healthcare": 12.2,
+                "Consumer Defensive": 10.5,
+                "Communication Services": 8.1,
+                "Utilities": 6.9,
+                "Consumer Cyclical": 3.1,
+                "Industrials": 2.7,
+                "Basic Materials": 0.6,
+                "Technology": 0.4,
+                "Other": 0.4,
+            },
+        }
+        parsed = {
+            "sectors": {
+                "Financial Services": 42.35,
+                "Healthcare": 12.4,
+                "Energy": 12.13,
+                "Consumer Defensive": 10.87,
+                "Other": 22.25,
+            }
+        }
+
+        _keep_better_cached_sectors(profile, parsed)
+
+        self.assertEqual(parsed["sectors"], profile["sectors"])
+        self.assertEqual(parsed["sector_source"], profile["sector_source"])
 
     def test_profile_top_holdings_consolidate_alphabet_share_classes(self):
         profile = _normalise_profile(

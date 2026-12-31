@@ -9,6 +9,8 @@ from decimal import Decimal, InvalidOperation
 
 DEPOSIT_DESCRIPTIONS = {"flatex storting", "ideal deposit", "ideal storting"}
 WITHDRAWAL_DESCRIPTIONS = {"flatex terugstorting"}
+CASHFLOW_WORDS = ("storting", "deposit", "withdrawal")
+INTERNAL_WORDS = ("reservation", "sweep")
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,7 @@ def calculate_performance(
 
     return {
         "available": True,
+        "unrecognised": _unrecognised_cashflows(account_rows, end_date),
         "start_date": start_date,
         "end_date": end_date,
         "deposits": deposits,
@@ -80,6 +83,24 @@ def _external_cashflows(rows: list[list[str]], end_date: date) -> list[CashFlow]
         elif description in WITHDRAWAL_DESCRIPTIONS and amount < 0:
             cashflows.append(CashFlow(row_date, amount))
     return sorted(cashflows, key=lambda flow: flow.date)
+
+
+def _unrecognised_cashflows(rows: list[list[str]], end_date: date) -> list[str]:
+    """List bookings that look like a deposit or withdrawal but are not counted as one."""
+    known = DEPOSIT_DESCRIPTIONS | WITHDRAWAL_DESCRIPTIONS
+    names = set()
+    for row in rows:
+        row_date = _parse_date(row[0])
+        description = row[5].casefold().strip()
+        if not row_date or row_date > end_date or not _decimal(row[8]):
+            continue
+        if any(word in description for word in INTERNAL_WORDS):
+            continue
+        if any(word in description for word in CASHFLOW_WORDS) and (
+            description not in known or row[7] != "EUR"
+        ):
+            names.add(row[5].strip())
+    return sorted(names)
 
 
 def _xirr(cashflows: list[CashFlow]) -> Decimal | None:
