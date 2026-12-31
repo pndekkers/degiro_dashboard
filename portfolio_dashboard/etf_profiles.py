@@ -14,7 +14,7 @@ import subprocess
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-from .imports.degiro_csv import CsvImportError, DegiroFileKind, load_csv_preview
+from .degiro_files import latest_portfolio, load_exports
 
 ETF_PROFILES = {
     "NL0011683594": {
@@ -333,20 +333,15 @@ def _fetch_url_bytes(
 
 
 def _portfolio_positions(upload_dir: Path) -> dict[str, str]:
-    for path in sorted(upload_dir.glob("*.csv"), key=lambda item: item.stat().st_mtime, reverse=True):
-        try:
-            document = load_csv_preview(path, limit=100_000)
-        except CsvImportError:
-            continue
-        if document.kind is not DegiroFileKind.PORTFOLIO:
-            continue
-        return {
-            row[1].upper(): row[0]
-            for row in document.rows
-            if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{10}", row[1].upper())
-            and not re.search(r"\s(?:[CP]\d|[CP]\s)", row[0].upper())
-        }
-    return {}
+    latest = latest_portfolio(load_exports(upload_dir))
+    if not latest:
+        return {}
+    return {
+        row[1].upper(): row[0]
+        for row in latest.document.rows
+        if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{10}", row[1].upper())
+        and not re.search(r"\s(?:[CP]\d|[CP]\s)", row[0].upper())
+    }
 
 
 def _parse_justetf(page: str) -> dict:

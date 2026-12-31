@@ -2890,3 +2890,60 @@ th { position: sticky; top: 0; color: var(--muted); background: #f8faf8; font-si
   .summary-grid > div { border-right: 0; border-bottom: 1px solid var(--border); }
   form { align-items: stretch; flex-direction: column; }
 }
+
+/* Dashboard: scoped to .dash so the other pages keep their own look. */
+main:has(> .dash) { padding: 40px 0 56px; }
+.dash-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.dash-heading h1 { margin: 0; font-size: 2rem; line-height: 1.15; letter-spacing: -.03em; }
+.dash-heading p { margin: 0; color: var(--muted); font-size: .95rem; }
+.data-warnings { margin-bottom: 20px; padding: 16px 20px; color: #6b4e0f; background: #fbf2d8; border: 1px solid #ead18f; border-radius: 12px; font-size: .9rem; line-height: 1.5; }
+.data-warnings ul { margin: 6px 0 0; padding-left: 20px; }
+.dash .kpi span { font-size: .88rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.dash .kpi strong { font-size: 1.75rem; font-variant-numeric: tabular-nums; }
+.dash .kpi small { font-size: .82rem; }
+.dash .card-header { margin-bottom: 22px; }
+.dash .card-header small { display: block; margin-top: 4px; font-size: .85rem; }
+.dash .card-header > span { font-size: .85rem; }
+.dash .allocation-row { padding: 11px 0; font-size: .92rem; }
+.dash .allocation-row { grid-template-columns: 9px minmax(0, 1fr) auto 62px; }
+.dash .allocation-row small, .dash .allocation-row strong { font-size: .92rem; font-variant-numeric: tabular-nums; }
+.dash .allocation-percent { color: var(--text); }
+.dash .chart-note { margin-top: 20px; font-size: .82rem; line-height: 1.5; }
+.dash .performance-card { justify-content: flex-start; color: var(--text); background: var(--surface); border-color: var(--border); }
+.dash .performance-card h2 { color: var(--text); }
+.dash .performance-card p { color: var(--muted); }
+.dash .performance-card a { color: var(--accent); }
+.performance-list { margin: 0; }
+.performance-list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 15px 0; border-top: 1px solid #edf0ed; }
+.performance-list dt { color: var(--muted); font-size: .92rem; }
+.performance-list dd { margin: 0; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dash .secondary-button { font-size: .85rem; }
+.dash .exposure-grid { gap: 44px; }
+.dash .exposure-panel h3 { margin-bottom: 16px; font-size: .95rem; letter-spacing: 0; text-transform: none; }
+.dash .exposure-row > div { font-size: .88rem; }
+.dash .exposure-row strong { font-size: .88rem; font-variant-numeric: tabular-nums; }
+.dash .exposure-row > i { height: 5px; }
+.dash .exposure-panel:nth-child(n) .exposure-row b { background: var(--accent); }
+.dash .exposure-panel summary { width: fit-content; padding: 4px 0; color: var(--accent); font-size: .85rem; font-weight: 600; cursor: pointer; }
+.dash .exposure-panel details[open] summary { margin-bottom: 12px; }
+.dash .source-note { font-size: .82rem; }
+.dash .chart-legend { font-size: .85rem; }
+.dash .chart-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+.dash .bar-chart { height: 210px; padding-top: 22px; background: none; border-bottom: 0; }
+.dash .bars { border-bottom: 1px solid var(--border); }
+.dash .bar-group > small { font-size: .78rem; }
+.dash .bar-stack > span { font-size: .78rem; font-weight: 600; }
+.dash .import-strip span { font-size: .88rem; }
+.dash .performance-list { display: flex; flex: 1; flex-direction: column; }
+.dash .performance-list > div { flex: 1; align-items: center; }
+.dash .portfolio-overview-card { order: 4; }
+.portfolio-overview-card > summary { display: flex; align-items: baseline; gap: 14px; cursor: pointer; list-style: none; }
+.portfolio-overview-card > summary::-webkit-details-marker { display: none; }
+.portfolio-overview-card > summary::after { content: "Toon"; margin-left: auto; color: var(--accent); font-size: .85rem; font-weight: 600; }
+.portfolio-overview-card[open] > summary::after { content: "Verberg"; }
+.portfolio-overview-card > summary h2 { margin: 0; font-size: 1.2rem; }
+.portfolio-overview-card > summary small { font-size: .85rem; }
+.portfolio-overview-card > .portfolio-pie-grid { margin-top: 22px; }
+.dash .portfolio-pie-panel header span, .dash .portfolio-pie-legend > div, .dash .portfolio-pie-legend strong { font-size: .8rem; }
+.dash .portfolio-pie-medium .portfolio-pie-legend { grid-template-columns: 1fr; }
+.dash .chart-view-controls a { font-size: .8rem; }

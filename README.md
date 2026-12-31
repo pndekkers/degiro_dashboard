@@ -43,6 +43,14 @@ Na het uploaden van een DEGIRO Portfolio-CSV is de genormaliseerde snapshot besc
 
 Bedragen en aantallen staan als decimale strings in JSON om afrondingsverlies te voorkomen. `schema_version` verandert wanneer het contract incompatibel wijzigt.
 
+## Welke bestanden tellen mee op het Dashboard
+
+- **Portfolio**: de export met de nieuwste datum in de bestandsnaam. Een oudere export later uploaden verandert het Dashboard dus niet.
+- **Account en Transactions**: alle geüploade bestanden samen. Regels die in meerdere exports staan, tellen één keer mee.
+- **Opties**: gekochte en geschreven opties tellen mee in de totale waarde en het rendement.
+
+Het Dashboard waarschuwt als je rekeninghistorie niet compleet lijkt. Upload voor een kloppend rendement het rekeningoverzicht vanaf je eerste storting. Het tabblad Opties gebruikt nog steeds de laatst geüploade bestanden.
+
 ## Tests
 
 ```bash
